@@ -374,8 +374,9 @@
             background: rgba(0,0,0,0.8); padding: 5px 10px; border-radius: 8px; border: 1px solid #333;
         }
 
-        /* --- LANDSCAPE MOBILE OPTIMIZATION --- */
-        @media (max-height: 500px) and (orientation: landscape) {
+        /* --- LANDSCAPE MOBILE OPTIMIZATION (UPDATED) --- */
+        /* height 500px -> 600px に変更：大型スマホの横向きをこちらでキャッチする */
+        @media (max-height: 600px) and (orientation: landscape) {
             .control-tower {
                 padding: 4px 15px; 
                 max-height: 40px; 
@@ -464,8 +465,9 @@
             .fret { min-width: 40px; }
         }
 
-        /* --- PC / TABLET --- */
-        @media (min-width: 900px) {
+        /* --- PC / TABLET (UPDATED) --- */
+        /* min-height: 600px を追加：横幅が広くても縦幅が狭い場合はPCレイアウトを適用しない */
+        @media (min-width: 900px) and (min-height: 600px) {
             .app-container {
                 height: auto; max-width: 900px; justify-content: center; gap: 40px; 
             }
