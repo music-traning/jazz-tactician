@@ -1,0 +1,1081 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Jazz Tactician</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;900&family=Roboto+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    
+    <style>
+        :root {
+            --bg-body: #080808;
+            --bg-card: #111111;
+            --accent-cyan: #00e5ff;
+            --accent-pink: #ff0055;
+            --accent-gold: #ffd700;
+            --accent-green: #00ff88;
+            --text-main: #ffffff;
+            --text-dim: #666666;
+            --border-dim: #333333;
+            --fret-bg: #1a1a1a;
+            
+            /* Dynamic Sizes */
+            --fret-width: 55px;
+            --string-height: 40px;
+        }
+
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg-body);
+            color: var(--text-main);
+            margin: 0;
+            height: 100dvh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden; 
+            background: radial-gradient(circle at center, #1a1a1a 0%, #000000 100%);
+        }
+
+        a { color: var(--accent-cyan); text-decoration: none; transition: opacity 0.2s; }
+        a:hover { opacity: 0.7; text-decoration: underline; }
+
+        .app-container {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between; 
+            max-width: 100vw;
+        }
+
+        /* --- CONTROL TOWER --- */
+        .control-tower {
+            background: var(--bg-card);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            z-index: 10;
+            padding: 10px 15px;
+            border-bottom: 1px solid var(--border-dim);
+            width: 100%;
+            flex-shrink: 0; 
+            max-height: 50vh; 
+            overflow-y: auto;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.6);
+            transition: all 0.3s ease;
+            position: relative;
+        }
+
+        .app-title {
+            font-size: 1rem;
+            font-weight: 900;
+            letter-spacing: 2px;
+            color: var(--text-dim);
+            margin: 0 0 5px 0;
+            text-transform: uppercase;
+        }
+
+        /* --- HEADER BUTTONS (HELP & LANG) --- */
+        .header-controls {
+            position: absolute;
+            top: 10px;
+            right: 15px;
+            display: flex;
+            gap: 10px;
+            z-index: 20;
+        }
+
+        .icon-btn {
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            border: 1px solid var(--text-dim);
+            color: var(--text-dim);
+            background: transparent;
+            font-size: 12px;
+            font-weight: bold;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+        }
+        .icon-btn:hover {
+            border-color: var(--accent-cyan);
+            color: var(--accent-cyan);
+            box-shadow: 0 0 10px rgba(0, 229, 255, 0.2);
+        }
+        .lang-btn {
+            width: auto;
+            padding: 0 8px;
+            border-radius: 12px;
+            font-family: 'Roboto Mono', monospace;
+            font-size: 0.65rem;
+        }
+
+        /* --- MODAL STYLES --- */
+        .modal-overlay {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.85);
+            backdrop-filter: blur(5px);
+            z-index: 200;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+            animation: fadeIn 0.3s ease;
+        }
+
+        .modal-content {
+            background: #111;
+            border: 1px solid var(--border-dim);
+            border-radius: 12px;
+            width: 100%;
+            max-width: 500px;
+            max-height: 85vh;
+            overflow-y: auto;
+            padding: 25px;
+            box-shadow: 0 0 30px rgba(0, 229, 255, 0.1);
+            position: relative;
+        }
+
+        .modal-close {
+            position: absolute;
+            top: 15px;
+            right: 15px;
+            background: transparent;
+            border: none;
+            color: var(--text-dim);
+            font-size: 1.5rem;
+            cursor: pointer;
+        }
+        .modal-close:hover { color: var(--accent-pink); }
+
+        .manual-section { margin-bottom: 25px; }
+        .manual-title {
+            color: var(--accent-cyan);
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            border-bottom: 1px solid #333;
+            padding-bottom: 5px;
+            margin-bottom: 10px;
+            font-weight: 900;
+        }
+        .manual-text { font-size: 0.8rem; line-height: 1.6; color: #ccc; }
+        .manual-list { padding-left: 20px; margin: 5px 0; }
+        .manual-list li { margin-bottom: 8px; font-size: 0.75rem; color: #bbb; }
+        .manual-list strong { color: #fff; }
+        
+        .color-sample {
+            display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px;
+        }
+        .bg-white { background: #fff; box-shadow: 0 0 5px #fff; }
+        .bg-gold { border: 2px solid var(--accent-gold); color: var(--accent-gold); }
+        .bg-cyan { border: 2px solid var(--accent-cyan); color: var(--accent-cyan); }
+        .bg-green { border: 2px solid var(--accent-green); color: var(--accent-green); }
+        .bg-pink { background: var(--accent-pink); box-shadow: 0 0 5px var(--accent-pink); }
+
+        kbd {
+            background: #333;
+            border-radius: 4px;
+            padding: 2px 6px;
+            font-family: monospace;
+            font-size: 0.7rem;
+            border-bottom: 2px solid #111;
+        }
+        
+        /* ------------------------------------- */
+
+        .bpm-display {
+            font-size: 2.5rem;
+            font-weight: 300;
+            line-height: 1;
+            font-family: 'Roboto Mono', monospace;
+            color: var(--text-main);
+            margin-bottom: 5px;
+        }
+        .bpm-label { font-size: 0.5rem; color: var(--text-dim); letter-spacing: 2px; margin-bottom: 5px; }
+
+        .tempo-slider-label {
+            display: none; 
+            font-size: 0.5rem; color: var(--text-dim); letter-spacing: 1px; margin-bottom: 2px; font-weight: 600;
+        }
+
+        .control-grid {
+            width: 100%;
+            max-width: 480px;
+            display: grid;
+            gap: 8px;
+        }
+
+        .control-row { width: 100%; }
+        .label-row { display: flex; justify-content: space-between; font-size: 0.6rem; color: var(--text-dim); margin-bottom: 2px; text-transform: uppercase; letter-spacing: 1px; font-weight: 600; }
+
+        .slider-container { width: 100%; }
+
+        input[type=range] {
+            -webkit-appearance: none; width: 100%; background: transparent; margin: 5px 0 10px 0; display: block;
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%; height: 4px; background: var(--border-dim); border-radius: 2px;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none; height: 18px; width: 18px; border-radius: 50%;
+            background: var(--accent-cyan); margin-top: -7px; 
+            box-shadow: 0 0 15px rgba(0, 229, 255, 0.4); cursor: pointer; transition: transform 0.1s;
+        }
+        input[type=checkbox] {
+            accent-color: var(--accent-cyan); width: 16px; height: 16px; cursor: pointer; margin: 0;
+        }
+
+        .segment-group { display: flex; gap: 6px; width: 100%; align-items: center; }
+        .segment-select {
+            flex: 1; background: #222; color: #888;
+            border: 1px solid var(--border-dim); padding: 6px 4px; border-radius: 6px;
+            text-align: center; appearance: none; font-size: 0.65rem; font-weight: 600; cursor: pointer;
+            transition: all 0.2s; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        }
+        .segment-select:focus { border-color: var(--accent-cyan); color: var(--text-main); background: #2a2a2a; outline: none; }
+
+        .btn-row { display: flex; gap: 8px; margin-top: 5px; width: 100%; }
+        .btn-main {
+            flex: 2; padding: 10px; background: transparent;
+            border: 2px solid var(--accent-cyan); color: var(--accent-cyan);
+            font-size: 0.8rem; font-weight: 700; border-radius: 30px;
+            cursor: pointer; text-transform: uppercase; transition: all 0.2s;
+            box-shadow: 0 0 10px rgba(0, 229, 255, 0.1);
+            white-space: nowrap;
+        }
+        .btn-main:active { background: rgba(0, 229, 255, 0.1); transform: scale(0.96); }
+        .btn-stop { border-color: var(--accent-pink); color: var(--accent-pink); box-shadow: 0 0 10px rgba(255, 0, 85, 0.1); }
+        
+        .btn-rec {
+            flex: 1; padding: 10px; background: #222; border: 1px solid var(--border-dim);
+            color: var(--text-dim); border-radius: 30px; font-weight: 700; cursor: pointer;
+            display: flex; justify-content: center; align-items: center; font-size: 0.7rem;
+            white-space: nowrap;
+        }
+        .btn-rec.recording { border-color: var(--accent-pink); color: var(--accent-pink); animation: pulse 1s infinite; }
+        .btn-rec.has-rec { border-color: var(--accent-cyan); color: var(--accent-cyan); }
+        
+        .btn-text-long { display: inline; }
+        .btn-text-short { display: none; }
+
+        .app-footer {
+            margin-top: 10px;
+            font-size: 0.55rem;
+            color: #444;
+            text-align: center;
+            width: 100%;
+        }
+
+        /* --- FRETBOARD AREA --- */
+        .fretboard-wrapper {
+            flex: 1;
+            position: relative;
+            display: flex;
+            align-items: center; 
+            justify-content: center;
+            width: 100%;
+            height: 100%;
+            overflow: hidden; 
+            padding: 10px; 
+            background: #050505;
+        }
+
+        .fretboard-scroller {
+            overflow-x: auto;
+            overflow-y: hidden;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            -webkit-overflow-scrolling: touch; 
+            scroll-behavior: smooth;
+            scrollbar-width: none; 
+            -ms-overflow-style: none;
+        }
+        .fretboard-scroller::-webkit-scrollbar { display: none; }
+
+        .neck {
+            display: flex;
+            flex-direction: column;
+            background: var(--fret-bg);
+            border: 1px solid #444;
+            border-radius: 8px;
+            position: relative;
+            background-image: linear-gradient(90deg, transparent 50%, rgba(255,255,255,0.03) 50%);
+            background-size: 100px 100%;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.8);
+            flex-shrink: 0; 
+            margin: 0 auto; 
+        }
+
+        @media (max-width: 800px) {
+            .fretboard-scroller { justify-content: flex-start; }
+            .neck { margin: 0; }
+        }
+
+        .string { height: var(--string-height); display: flex; position: relative; }
+        .string::after {
+            content: ''; position: absolute; top: 50%; left: 0; right: 0; height: 1px;
+            background: #666; z-index: 0; box-shadow: 0 1px 2px rgba(0,0,0,0.5);
+        }
+        
+        .fret {
+            flex: 0 0 var(--fret-width); height: 100%; border-right: 2px solid #2a2a2a;
+            display: flex; align-items: center; justify-content: center;
+            position: relative; z-index: 1; cursor: pointer;
+        }
+        .fret:first-child { flex-basis: 35px; background: #050505; border-right: 4px solid #444; }
+        
+        .fret.marker::before {
+            content: ''; position: absolute; width: 6px; height: 6px; border-radius: 50%;
+            background: #333; z-index: -1;
+        }
+
+        .note-dot {
+            width: 20px; height: 20px; border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 0.7rem; font-weight: bold; color: transparent;
+            transition: transform 0.1s;
+        }
+        
+        /* Logic Colors */
+        .fret.role-root .note-dot { background: #fff; color: #000; transform: scale(1.1); box-shadow: 0 0 10px #fff; }
+        .fret.role-3rd .note-dot  { background: transparent; border: 2px solid var(--accent-gold); color: var(--accent-gold); box-shadow: 0 0 10px rgba(255, 215, 0, 0.2); }
+        .fret.role-7th .note-dot  { background: transparent; border: 2px solid var(--accent-cyan); color: var(--accent-cyan); box-shadow: 0 0 10px rgba(0, 229, 255, 0.2); } 
+        /* 5th Style */
+        .fret.role-5th .note-dot  { background: transparent; border: 2px solid var(--accent-green); color: var(--accent-green); box-shadow: 0 0 10px rgba(0, 255, 136, 0.2); }
+
+        .fret.role-target .note-dot { 
+            background: var(--accent-pink); color: #fff; 
+            box-shadow: 0 0 15px var(--accent-pink); 
+            animation: pulse-dot 0.5s infinite alternate;
+        }
+        .fret.hint-next .note-dot { 
+            border: 2px solid var(--accent-cyan); 
+            opacity: 0.7; 
+            transform: scale(0.9);
+            animation: hint-pulse 0.8s ease-in-out infinite;
+        }
+
+        .stats-overlay {
+            position: fixed; bottom: 10px; right: 10px; text-align: right; pointer-events: none; z-index: 20;
+            background: rgba(0,0,0,0.8); padding: 5px 10px; border-radius: 8px; border: 1px solid #333;
+        }
+
+        /* --- LANDSCAPE MOBILE OPTIMIZATION --- */
+        @media (max-height: 500px) and (orientation: landscape) {
+            .control-tower {
+                padding: 4px 15px; 
+                max-height: 40px; 
+                overflow: hidden; 
+                flex-direction: row; 
+                flex-wrap: nowrap; 
+                justify-content: space-between;
+                align-items: center;
+                gap: 8px;
+                background: rgba(17,17,17,0.95);
+            }
+            
+            .header-controls {
+                position: static;
+                margin-left: 10px;
+            }
+
+            .app-title, .app-footer, .bpm-display, .bpm-label { display: none; }
+            .label-row { display: none; }
+
+            .tempo-slider-label { display: block; margin-bottom: 0; margin-right: 5px; }
+
+            .control-grid {
+                display: flex;
+                flex-direction: row;
+                align-items: center;
+                gap: 5px;
+                flex: 1; 
+                min-width: 0;
+            }
+
+            .slider-container { width: 80px; flex-shrink: 0; display:flex; flex-direction:column; justify-content:center; }
+            input[type=range] { margin: 0; }
+            
+            .control-row { 
+                width: auto; 
+                min-width: 0; 
+                flex-shrink: 1; 
+                flex: 1; 
+            }
+            .segment-select { 
+                padding: 2px 4px; font-size: 0.6rem; 
+                min-width: 0; 
+                flex: 1;
+            }
+
+            .btn-row { width: auto; margin: 0; flex-shrink: 0; gap: 5px; }
+            .btn-main { padding: 4px 10px; font-size: 0.7rem; height: 30px; display: flex; align-items: center; }
+            
+            .btn-rec { 
+                width: 30px; height: 30px; padding: 0; font-size: 0.9rem; flex: 0 0 30px; 
+                border: 1px solid var(--border-dim);
+            }
+            .rec-text { display: none; }
+            
+            .stats-overlay {
+                font-size: 0.75rem; padding: 4px 8px; bottom: 5px; right: 5px;
+            }
+            .stats-overlay > div:first-child { font-size: 1.2rem; }
+            .stats-overlay > div:last-child { font-size: 0.5rem; }
+
+            .fretboard-wrapper {
+                padding: 0; 
+                height: calc(100vh - 45px); 
+            }
+            :root {
+                --string-height: 11vh; 
+                --fret-width: 10vw;
+            }
+        }
+
+        /* --- PORTRAIT MOBILE --- */
+        @media (max-width: 600px) and (orientation: portrait) {
+            .btn-text-long { display: none; }
+            .btn-text-short { display: inline; }
+            
+            .control-tower { max-height: 40vh; padding: 10px; }
+            .bpm-display { font-size: 2rem; margin-bottom: 0; }
+            .app-title { font-size: 0.8rem; }
+            .app-footer { font-size: 0.5rem; margin-top: 5px; }
+            
+            :root {
+                --fret-width: 14vw; 
+                --string-height: 38px;
+            }
+            .fret { min-width: 40px; }
+        }
+
+        /* --- PC / TABLET --- */
+        @media (min-width: 900px) {
+            .app-container {
+                height: auto; max-width: 900px; justify-content: center; gap: 40px; 
+            }
+            .control-tower {
+                background: transparent; border: none; box-shadow: none; padding: 0; overflow: visible; max-height: none; flex-direction: column;
+            }
+            .control-grid { display: grid; } 
+            .app-title { display: block; font-size: 1.5rem; margin-bottom: 20px; }
+            .app-footer { display: block; margin-top: 40px; text-align: right; font-size: 0.7rem; }
+            .bpm-display { display: block; font-size: 4.5rem; }
+            .bpm-label { display: block; }
+            .label-row { display: flex; }
+            
+            .rec-text { display: inline; }
+
+            .fretboard-wrapper {
+                flex: 0; height: auto; box-shadow: none; overflow: visible; padding: 0; background: transparent;
+            }
+            .fretboard-scroller {
+                overflow: visible; padding: 0; justify-content: center;
+            }
+            .stats-overlay {
+                position: absolute; top: 0; right: -150px; bottom: auto; background: transparent; border: none;
+            }
+            
+            .header-controls {
+                top: 0; right: 0;
+            }
+        }
+
+        @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.5; } 100% { opacity: 1; } }
+        @keyframes pulse-dot { from { transform: scale(1); } to { transform: scale(1.15); } }
+        @keyframes hint-pulse { 0%, 100% { opacity: 0.5; transform: scale(0.8); } 50% { opacity: 0.8; transform: scale(0.95); } }
+        @keyframes fadeOut { 0% { opacity: 1; transform: translateX(-50%) scale(1); } 100% { opacity: 0; transform: translateX(-50%) scale(0.5); } }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+    </style>
+</head>
+<body>
+
+<div id="app" class="app-container">
+    
+    <div v-if="showHelp" class="modal-overlay" @click.self="showHelp = false">
+        <div class="modal-content">
+            <button class="modal-close" @click="showHelp = false">×</button>
+            <h2 class="app-title" style="margin-bottom: 20px; border-bottom: 1px solid #333; padding-bottom: 10px;">{{ t.manual_title }}</h2>
+            
+            <div class="manual-section">
+                <div class="manual-title">01. OBJECTIVE</div>
+                <p class="manual-text">
+                    {{ t.manual_obj }}
+                </p>
+            </div>
+
+            <div class="manual-section">
+                <div class="manual-title">02. SPECTRAL ANALYSIS (COLOR CODE)</div>
+                <ul class="manual-list" style="list-style: none; padding: 0;">
+                    <li><span class="color-sample bg-white"></span> <strong>ROOT (Tonal Center):</strong><br>{{ t.manual_c_root }}</li>
+                    <li><span class="color-sample bg-gold"></span> <strong>3rd (Guide Tone A):</strong><br>{{ t.manual_c_3rd }}</li>
+                    <li><span class="color-sample bg-cyan"></span> <strong>7th (Guide Tone B):</strong><br>{{ t.manual_c_7th }}</li>
+                    <li><span class="color-sample bg-green"></span> <strong>5th (Structural Pillar):</strong><br>{{ t.manual_c_5th }}</li>
+                    <li><span class="color-sample bg-pink"></span> <strong>TARGET (Strategic Objective):</strong><br>{{ t.manual_c_target }}</li>
+                </ul>
+            </div>
+
+            <div class="manual-section">
+                <div class="manual-title">03. OPERATION LEVELS</div>
+                <div class="manual-text">
+                    <strong>Levels:</strong>
+                    <ul class="manual-list">
+                        <li><strong>Inside (Diatonic):</strong><br>{{ t.manual_l_inside }}</li>
+                        <li><strong>Altered (Dominant Tension):</strong><br>{{ t.manual_l_altered }}</li>
+                        <li><strong>SideSlip (Out Phase):</strong><br>{{ t.manual_l_sideslip }}</li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="manual-section">
+                <div class="manual-title">04. CONTROL PANEL INTERFACE</div>
+                <div class="manual-text">
+                     <ul class="manual-list">
+                        <li><strong>BPM SLIDER (Tempo):</strong><br>{{ t.manual_ui_bpm }}</li>
+                        <li><strong>KEY & PROG (Harmonic Center):</strong><br>{{ t.manual_ui_key }}</li>
+                        <li><strong>LEVEL & SWING (Engagement Rules):</strong><br>{{ t.manual_ui_level }}</li>
+                        <li><strong>INIT SYSTEM (System Boot):</strong><br>{{ t.manual_ui_init }}</li>
+                        <li><strong>REC / PLAY (Data Recorder):</strong><br>{{ t.manual_ui_rec }}</li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="manual-section">
+                <div class="manual-title">05. KEYBOARD COMMANDS</div>
+                <div style="display: flex; gap: 10px; flex-wrap: wrap; margin-top: 5px;">
+                    <div><kbd>Space</kbd> Engage/Abort</div>
+                    <div><kbd>↑</kbd> <kbd>↓</kbd> BPM Adjust</div>
+                    <div><kbd>R</kbd> Rec Mode</div>
+                    <div><kbd>P</kbd> Playback</div>
+                </div>
+            </div>
+            
+            <div class="manual-text" style="text-align: center; margin-top: 20px; color: #555;">
+                {{ t.manual_footer }}
+            </div>
+        </div>
+    </div>
+
+    <div v-if="isPlaying && lastHitRole === 'avoid'" 
+         style="position:fixed; top:30%; left:50%; transform:translateX(-50%); font-size:3rem; color:var(--accent-pink); font-weight:900; pointer-events:none; animation:fadeOut 0.5s ease-out; z-index:100;">
+        ✗
+    </div>
+    <div v-if="isPlaying && stats.perfect + stats.good + stats.miss > 5 && accuracy < 60"
+         style="position:fixed; top:50%; left:50%; transform:translate(-50%, -50%); font-size:1.5rem; color:var(--accent-pink); font-weight:900; pointer-events:none; animation:pulse 1s infinite; z-index:100; text-shadow:0 0 10px #000;">
+        ⚠️ LOW ACCURACY
+    </div>
+
+    <div class="control-tower">
+        <div class="header-controls">
+            <button class="icon-btn lang-btn" @click="toggleLang">{{ currentLang === 'ja' ? 'EN' : 'JP' }}</button>
+            <button class="icon-btn" @click="showHelp = true" title="Open Manual">?</button>
+        </div>
+
+        <h1 class="app-title">JAZZ TACTICIAN</h1>
+
+        <div class="bpm-display">{{ bpm }}</div>
+        <div class="bpm-label">BPM</div>
+
+        <div class="control-grid">
+            
+            <div class="slider-container">
+                <div class="tempo-slider-label">TEMPO {{ bpm }}</div>
+                <input type="range" v-model.number="bpm" min="40" max="240" @input="updateTempo">
+            </div>
+
+            <div class="control-row">
+                <div class="label-row"><span>{{ t.label_key_prog }}</span></div>
+                <div class="segment-group">
+                    <select v-model="selectedKeyIndex" @change="resetEngine" class="segment-select">
+                        <option v-for="(k, i) in keys" :value="i">{{ k }}</option>
+                    </select>
+                    <select v-model="loopMode" @change="resetEngine" class="segment-select">
+                        <option value="ii-v-i">II-V-I</option>
+                        <option value="ii-v">II-V Loop</option>
+                        <option value="v-alt">V7 Alt</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="control-row">
+                <div class="label-row"><span>{{ t.label_level_swing }}</span></div>
+                <div class="segment-group">
+                    <select v-model="currentLevel" class="segment-select">
+                        <option :value="1">Inside</option>
+                        <option :value="2">Altered</option>
+                        <option :value="3">WholeTone</option>
+                        <option :value="4">SideSlip</option>
+                    </select>
+                    <select v-model.number="swing" @change="updateSwing" class="segment-select">
+                        <option :value="0">Str.</option>
+                        <option :value="0.3">Light</option>
+                        <option :value="0.6">Heavy</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="control-row" v-if="audioStarted && isPlaying">
+                <div class="label-row"><span>Tempo Ramp</span></div>
+                <div class="segment-group" style="gap:4px;">
+                    <input type="checkbox" v-model="tempoRampEnabled" title="Enable Tempo Ramp">
+                    <input type="range" v-model.number="tempoRampIncrease" min="1" max="10" step="1" style="flex:1; margin:0;" title="BPM Increase per Loop">
+                    <span style="color:#666; font-size:0.5rem; white-space:nowrap;">+{{ tempoRampIncrease }}/L</span>
+                </div>
+            </div>
+            
+            <div class="control-row" v-if="recordedNotes.length > 0 && !isPlaying">
+                <div class="label-row"><span>Playback Speed</span></div>
+                <div class="segment-group" style="gap:4px;">
+                    <input type="range" v-model.number="playbackSpeed" min="0.5" max="1.5" step="0.1" style="flex:1; margin:0;">
+                    <span style="color:#666; font-size:0.5rem; white-space:nowrap;">{{ (playbackSpeed * 100).toFixed(0) }}%</span>
+                </div>
+            </div>
+
+            <div class="btn-row">
+                <button @click="toggleRecord" 
+                    :class="['btn-rec', isRecording ? 'recording' : '', recordedNotes.length > 0 ? 'has-rec' : '']" 
+                    :title="isRecording ? 'Recording...' : 'Start Recording'">
+                    <span class="rec-text">{{ isRecording ? '⏹' : '●' }}</span>
+                    <span class="rec-icon" style="display:none">{{ isRecording ? '⏹' : '●' }}</span> 
+                </button>
+                
+                <template v-if="!audioStarted">
+                    <button @click="initAudio" class="btn-main">{{ t.btn_init }}</button>
+                </template>
+                <template v-else>
+                    <button @click="toggleTransport" :class="['btn-main', isPlaying ? 'btn-stop' : '']">
+                        <span class="btn-text-long">{{ isPlaying ? t.btn_stop_long : t.btn_start_long }}</span>
+                        <span class="btn-text-short">{{ isPlaying ? 'STOP' : 'PLAY' }}</span>
+                    </button>
+                </template>
+
+                <button @click="playRecording" :class="['btn-rec', recordedNotes.length > 0 ? 'has-rec' : '']" :disabled="recordedNotes.length === 0 || isPlaying" title="Play Recording">
+                    ▶
+                </button>
+            </div>
+            
+            <div v-if="isPlaying" style="text-align:center; color:#555; font-size:0.7rem; margin-top:5px; letter-spacing:1px; width:100%;">
+                NEXT: <span style="color:var(--accent-cyan); font-weight:bold;">{{ getChordName(activeLoopSteps[nextMeasureIndex]) }}</span>
+            </div>
+        </div>
+
+        <footer class="app-footer">
+            &copy;2026 <a href="https://note.com/jazzy_begin" target="_blank">buro</a>
+        </footer>
+    </div>
+
+    <div class="fretboard-wrapper">
+        <div class="stats-overlay">
+            <div style="font-size:1.4rem; color:var(--accent-cyan); font-family:monospace; font-weight:700;">{{ sessionScore }}</div>
+            <div v-if="loadBestScore() > 0" style="font-size:0.55rem; color:var(--accent-gold); letter-spacing:1px;">BEST {{ loadBestScore() }}</div>
+            <div style="font-size:0.6rem; color:#aaa; letter-spacing:1px;">ACC {{ accuracy }}%</div>
+        </div>
+
+        <div class="fretboard-scroller">
+            <div class="neck">
+                <div class="string" v-for="(sRoot, sIdx) in stringRoots" :key="sIdx">
+                    <div class="fret" v-for="fretNum in 14" :key="fretNum"
+                         :class="[getFretClass(sRoot, fretNum-1), isMarker(fretNum-1) ? 'marker' : '']"
+                         @mousedown="playNote(sRoot, fretNum-1)"
+                         @touchstart.prevent="playNote(sRoot, fretNum-1)">
+                        
+                        <div class="note-dot">
+                            {{ getNoteName(sRoot, fretNum-1) }}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<script>
+const { createApp, ref, computed, reactive, onMounted, onUnmounted } = Vue;
+
+// TRANSLATION DATA
+const translations = {
+    ja: {
+        manual_title: "TACTICAL DATA LINK",
+        manual_obj: "本システムはハーモニック・ナビゲーション能力の強化を目的とする。常に推移するコード進行（Progression）において、機能的和声（Functional Harmony）を瞬時に解析し、最適なアプローチノート（Target Note）を射抜くための訓練を行う。",
+        manual_c_root: "各コードの基底音。和声の重力中心。",
+        manual_c_3rd: "コードクオリティ(Major/Minor)を決定する重要音。",
+        manual_c_7th: "トライトーンを形成し、ドミナントモーションの解決を促す機能音。",
+        manual_c_5th: "完全5度(Perfect 5th)。和音の構造を支える安定的な支柱。",
+        manual_c_target: "Level設定に基づき、現況下で最も効果的なテンションまたはアプローチ音。",
+        manual_l_inside: "基礎コードトーンによる安全なルート確保。",
+        manual_l_altered: "オルタードスケール（Super Locrian）由来の#9, b9, b13等を駆使し、ドミナント時の緊張感を最大化する。",
+        manual_l_sideslip: "半音ズレによる意図的な調性逸脱（Outside）を行い、強烈な解決感を生み出す上級戦術。",
+        manual_ui_bpm: "シミュレーション速度(Tempo)を制御するスライダー。ドラッグ操作で可変。",
+        manual_ui_key: "作戦領域の調性(Key)および、和声進行パターン(Progression Type)を選択する。",
+        manual_ui_level: "戦術難易度(Level)とスウィング深度(Swing Feel)を設定する。",
+        manual_ui_init: "オーディオエンジンを初期化し、システムをスタンバイ状態にする。",
+        manual_ui_rec: "●(録音)/▶(再生)。自身の演奏ログを記録・分析するためのレコーダー。",
+        manual_footer: "SYSTEM STANDBY...",
+        label_key_prog: "Key & Prog",
+        label_level_swing: "Level & Swing",
+        btn_init: "INIT SYSTEM",
+        btn_start_long: "ENGAGE SEQUENCE",
+        btn_stop_long: "STOP SEQUENCE"
+    },
+    en: {
+        manual_title: "TACTICAL DATA LINK",
+        manual_obj: "This system is designed to enhance harmonic navigation capabilities. It trains the operator to instantly analyze functional harmony within shifting chord progressions and strike the optimal target notes.",
+        manual_c_root: "Base frequency of the chord. Gravitational center of harmony.",
+        manual_c_3rd: "Critical tone defining chord quality (Major/Minor).",
+        manual_c_7th: "Functional tone forming the tritone, driving dominant resolution.",
+        manual_c_5th: "Perfect 5th. Structural pillar supporting the chord.",
+        manual_c_target: "The most effective tension or approach note based on current Level clearance.",
+        manual_l_inside: "Securing safe routes via fundamental chord tones.",
+        manual_l_altered: "Maximizing tension using Altered Scale tones (#9, b9, b13) derived from Super Locrian.",
+        manual_l_sideslip: "Advanced tactic involving intentional tonal deviation (Outside) by semitone shifts.",
+        manual_ui_bpm: "Slider controlling simulation velocity (Tempo). Variable via drag input.",
+        manual_ui_key: "Selects the tonal operation area (Key) and harmonic progression pattern.",
+        manual_ui_level: "Sets tactical difficulty (Level) and groove modulation depth (Swing Feel).",
+        manual_ui_init: "Initializes the audio engine and puts the system in standby mode.",
+        manual_ui_rec: "●(Rec)/▶(Play). Data recorder for logging and analyzing performance output.",
+        manual_footer: "SYSTEM STANDBY...",
+        label_key_prog: "Key & Prog",
+        label_level_swing: "Level & Swing",
+        btn_init: "INIT SYSTEM",
+        btn_start_long: "ENGAGE SEQUENCE",
+        btn_stop_long: "STOP SEQUENCE"
+    }
+};
+
+createApp({
+    setup() {
+        const audioStarted = ref(false);
+        const isPlaying = ref(false);
+        const isRecording = ref(false);
+        const bpm = ref(120);
+        const swing = ref(0.6);
+        const selectedKeyIndex = ref(0);
+        const loopMode = ref('ii-v-i');
+        const currentLevel = ref(1);
+        
+        const currentMeasureIndex = ref(0);
+        const measureProgress = ref(0);
+        const sessionScore = ref(0);
+        const stats = reactive({ perfect: 0, good: 0, miss: 0 });
+        const recordedNotes = ref([]);
+        const lastHitRole = ref('');
+
+        const tempoRampEnabled = ref(false);
+        const tempoRampIncrease = ref(5);
+        const tempoRampMax = ref(180);
+        const playbackSpeed = ref(1.0);
+
+        const showHelp = ref(false);
+        const currentLang = ref('ja');
+
+        let piano, bass, drums, lead, reverb, loopRef;
+        const keys = ["C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"];
+        const stringRoots = [64, 59, 55, 50, 45, 40];
+
+        const progressions = {
+            'ii-v-i': [ {rootRel: 2, type:'m7'}, {rootRel: 7, type:'7alt'}, {rootRel: 0, type:'maj7'}, {rootRel: 0, type:'maj7'} ],
+            'ii-v':   [ {rootRel: 2, type:'m7'}, {rootRel: 7, type:'7alt'} ],
+            'v-alt':  [ {rootRel: 7, type:'7alt'} ]
+        };
+
+        const activeLoopSteps = computed(() => progressions[loopMode.value]);
+        const nextMeasureIndex = computed(() => (currentMeasureIndex.value + 1) % activeLoopSteps.value.length);
+        
+        // --- Translation Computed ---
+        const t = computed(() => translations[currentLang.value]);
+        const toggleLang = () => {
+            currentLang.value = currentLang.value === 'ja' ? 'en' : 'ja';
+        };
+
+        const loadBestScore = () => {
+            const key = `best_${loopMode.value}_${selectedKeyIndex.value}_${currentLevel.value}`;
+            return parseInt(localStorage.getItem(key) || '0');
+        };
+        const saveBestScore = () => {
+            const currentBest = loadBestScore();
+            if (sessionScore.value > currentBest) {
+                const key = `best_${loopMode.value}_${selectedKeyIndex.value}_${currentLevel.value}`;
+                localStorage.setItem(key, sessionScore.value.toString());
+            }
+        };
+
+        const initAudio = async () => {
+            if (audioStarted.value) return;
+            await Tone.start();
+            
+            reverb = new Tone.Reverb(1.5).toDestination();
+            
+            drums = new Tone.MetalSynth({ volume: -14 }).toDestination();
+            bass = new Tone.FMSynth({ volume: -4 }).toDestination();
+            piano = new Tone.PolySynth(Tone.Synth, { volume: -8 }).connect(reverb);
+            lead = new Tone.PolySynth(Tone.Synth, { volume: -2, oscillator:{type:"sawtooth"} }).connect(reverb);
+            
+            audioStarted.value = true;
+            setupTransport();
+        };
+
+        let loopCounterForRamp = 0;
+
+        const setupTransport = () => {
+            if(loopRef) loopRef.dispose();
+            Tone.Transport.bpm.value = bpm.value;
+            Tone.Transport.swing = swing.value;
+            
+            const progression = activeLoopSteps.value;
+            const loopLength = progression.length;
+            loopCounterForRamp = 0;
+            
+            loopRef = new Tone.Loop(time => {
+                const measure = parseInt(Tone.Transport.position.split(":")[0]) % loopLength;
+                Tone.Draw.schedule(() => { currentMeasureIndex.value = measure; }, Tone.now());
+                
+                if (measure === loopLength - 1) {
+                    loopCounterForRamp++;
+                    if (tempoRampEnabled.value && loopCounterForRamp % 1 === 0) {
+                        if (bpm.value < tempoRampMax.value) {
+                            bpm.value = Math.min(tempoRampMax.value, bpm.value + tempoRampIncrease.value);
+                            Tone.Transport.bpm.rampTo(bpm.value, 0.1);
+                        }
+                    }
+                }
+
+                playRhythmSection(progression[measure], time);
+            }, "1m").start(0);
+            
+            let lastProgressUpdate = 0;
+            Tone.Transport.scheduleRepeat(() => {
+                const pos = Tone.Transport.position.split(":");
+                const beat = parseInt(pos[1]);
+                const sixteenth = parseInt(pos[2]);
+                const newProgress = ((beat * 4 + sixteenth) / 16) * 100;
+                
+                if (Math.abs(newProgress - measureProgress.value) >= 5 || newProgress < 5) {
+                    Tone.Draw.schedule(() => { measureProgress.value = newProgress; }, Tone.now());
+                }
+            }, "16n");
+        };
+
+        const playRhythmSection = (step, time) => {
+            const k = selectedKeyIndex.value;
+            const root = (k + step.rootRel) % 12;
+            const bassBase = root + 36 + (root < 5 ? 12 : 0);
+            bass.triggerAttackRelease(Tone.Frequency(bassBase, "midi"), "4n", time);
+            bass.triggerAttackRelease(Tone.Frequency(bassBase+7, "midi"), "4n", time + Tone.Time("2n"));
+            
+            let notes = step.type === 'm7' ? [3,10,14] : step.type === '7alt' ? [4,10,13,16] : [4,11,14];
+            const chordMidi = notes.map(n => Tone.Frequency(bassBase + n, "midi"));
+            piano.triggerAttackRelease(chordMidi, "8n", time + Tone.Time("8n"), 0.6);
+            
+            drums.triggerAttackRelease("32n", time, 0.3);
+            drums.triggerAttackRelease("16n", time + Tone.Time("4n"), 0.5);
+            drums.triggerAttackRelease("32n", time + Tone.Time("2n"), 0.3);
+            drums.triggerAttackRelease("16n", time + Tone.Time("2n") + Tone.Time("4n"), 0.5);
+        };
+
+        const toggleTransport = () => {
+            if(isPlaying.value) { 
+                Tone.Transport.stop(); 
+                isPlaying.value = false; 
+                currentMeasureIndex.value = 0; 
+                isRecording.value = false; 
+                saveBestScore();
+                sessionScore.value = 0;
+                stats.perfect = 0; stats.good = 0; stats.miss = 0;
+            } else { 
+                if(Tone.context.state !== 'running') Tone.context.resume(); 
+                Tone.Transport.start(); 
+                isPlaying.value = true; 
+                measureProgress.value = 0;
+                if(isRecording.value) recordedNotes.value = [];
+            }
+        };
+
+        const toggleRecord = () => {
+            isRecording.value = !isRecording.value;
+            if(isRecording.value) recordedNotes.value = [];
+        };
+
+        const playRecording = () => {
+             if(recordedNotes.value.length === 0) return;
+             
+             const startTime = recordedNotes.value[0].time;
+             const normalizedNotes = recordedNotes.value.map(n => [
+                 (n.time - startTime) / playbackSpeed.value, 
+                 { midi: n.midi }
+             ]);
+
+             const part = new Tone.Part((time, value) => {
+                lead.triggerAttackRelease(Tone.Frequency(value.midi, "midi"), "8n", time);
+             }, normalizedNotes).start(0);
+             
+             Tone.Transport.stop(); 
+             Tone.Transport.start(); 
+             isPlaying.value = true;
+        };
+
+        const playNote = (root, fret) => {
+            if(!audioStarted.value) return;
+            const midi = root + fret;
+            lead.triggerAttackRelease(Tone.Frequency(midi, "midi"), "8n");
+            
+            if(isPlaying.value && isRecording.value) {
+                recordedNotes.value.push({ midi: midi, time: Tone.Transport.seconds });
+            }
+            if(isPlaying.value) {
+                const currentProgression = activeLoopSteps.value;
+                const step = currentProgression[currentMeasureIndex.value];
+                const role = getNoteRole(stringRoot, fret, step);
+                lastHitRole.value = role;
+                setTimeout(() => { lastHitRole.value = ''; }, 300);
+                evaluateHit(midi, root, fret);
+            }
+        };
+
+        const evaluateHit = (midi, stringRoot, fret) => {
+            const currentProgression = activeLoopSteps.value;
+            const currentStep = currentProgression[currentMeasureIndex.value % currentProgression.length];
+            const role = getNoteRole(stringRoot, fret, currentStep);
+            
+            let pts = 0;
+            if(role === 'target' || role === 'third' || role === 'seventh') { 
+                pts = 100; stats.perfect++; 
+            } else if (role === 'scale' || role === 'root' || role === 'fifth') { 
+                pts = 20; stats.good++; 
+            } else { 
+                pts = -10; stats.miss++; 
+            }
+            sessionScore.value += pts;
+        };
+
+        const getNoteRole = (sRoot, fret, stepObj) => {
+            if (!stepObj) return 'avoid'; 
+
+            const noteVal = (sRoot + fret) % 12;
+            const keyRoot = selectedKeyIndex.value;
+            const chordRoot = (keyRoot + stepObj.rootRel) % 12;
+            let interval = (noteVal - chordRoot + 12) % 12;
+
+            if (interval === 0) return 'root';
+            
+            if (stepObj.type === 'm7') {
+                if (interval === 3) return 'third';
+                if (interval === 7) return 'fifth'; 
+                if (interval === 10) return 'seventh';
+            } else if (stepObj.type === '7alt' || stepObj.type === '7') {
+                if (interval === 4) return 'third';
+                if (interval === 10) return 'seventh';
+            } else if (stepObj.type === 'maj7') {
+                if (interval === 4) return 'third';
+                if (interval === 7) return 'fifth'; 
+                if (interval === 11) return 'seventh';
+            }
+
+            const lvl = currentLevel.value;
+            if (lvl === 2 && stepObj.type === '7alt') {
+                if([1,3,6,8].includes(interval)) return 'target';
+            }
+            if (lvl === 3 && (stepObj.type === '7alt' || stepObj.type === '7')) {
+                 if(interval % 2 === 0) return 'target';
+            }
+            if (lvl === 4) {
+                 const diatonic = [0,2,4,5,7,9,11].map(n => (n + keyRoot)%12);
+                 const slipped = diatonic.map(n => (n+1)%12);
+                 if(slipped.includes(noteVal)) return 'target';
+            }
+
+            const diatonic = [0,2,4,5,7,9,11].map(n => (n + keyRoot)%12);
+            if(diatonic.includes(noteVal)) return 'scale';
+
+            return 'avoid'; 
+        };
+
+        const getFretClass = (sRoot, fret) => {
+            if(!audioStarted.value) return [];
+            const currentProgression = activeLoopSteps.value;
+            
+            if (!currentProgression || currentProgression.length === 0) return [];
+            
+            const step = currentProgression[currentMeasureIndex.value % currentProgression.length];
+            if (!step) return [];
+
+            const role = getNoteRole(sRoot, fret, step);
+            const classes = [];
+            
+            if(role === 'third') classes.push('role-3rd');
+            else if(role === 'seventh') classes.push('role-7th');
+            else if(role === 'root') classes.push('role-root');
+            else if(role === 'fifth') classes.push('role-5th');
+            else if(role === 'target') classes.push('role-target');
+            
+            if(measureProgress.value > 30) {
+                 const nextIdx = (currentMeasureIndex.value + 1) % currentProgression.length;
+                 const nextStep = currentProgression[nextIdx];
+                 const nextRole = getNoteRole(sRoot, fret, nextStep);
+                 if(['third', 'seventh', 'target'].includes(nextRole)) {
+                     classes.push('hint-next');
+                 }
+            }
+            return classes;
+        };
+
+        const getChordName = (step) => {
+            if (!step) return "";
+            return keys[(selectedKeyIndex.value + step.rootRel)%12] + step.type.replace('alt','');
+        };
+        const getNoteName = (r,f) => keys[(r+f)%12];
+        const isMarker = (fret) => [3,5,7,9,12].includes(fret);
+        const accuracy = computed(() => {
+            const t = stats.perfect + stats.good + stats.miss;
+            return t===0 ? 100 : Math.round(((stats.perfect + stats.good)/t)*100);
+        });
+
+        const resetEngine = () => { if(isPlaying.value) toggleTransport(); if(audioStarted.value) setupTransport(); };
+        const updateTempo = () => { if(audioStarted.value) Tone.Transport.bpm.rampTo(bpm.value, 0.1); };
+        const updateSwing = () => { if(audioStarted.value) Tone.Transport.swing = swing.value; };
+
+        const handleKey = (e) => {
+            if (showHelp.value) {
+                if(e.code === 'Escape') showHelp.value = false;
+                return;
+            }
+            if (e.code === 'Space') { e.preventDefault(); audioStarted.value ? toggleTransport() : initAudio(); }
+            if (e.code === 'ArrowUp') { e.preventDefault(); bpm.value = Math.min(240, bpm.value+5); updateTempo(); }
+            if (e.code === 'ArrowDown') { e.preventDefault(); bpm.value = Math.max(40, bpm.value-5); updateTempo(); }
+            if (e.code === 'KeyR') { e.preventDefault(); toggleRecord(); }
+            if (e.code === 'KeyP') { e.preventDefault(); playRecording(); }
+        };
+        onMounted(() => window.addEventListener('keydown', handleKey));
+        onUnmounted(() => window.removeEventListener('keydown', handleKey));
+
+        return {
+            audioStarted, isPlaying, isRecording, bpm, swing, selectedKeyIndex, keys, stringRoots, loopMode,
+            sessionScore, currentLevel, recordedNotes, activeLoopSteps, nextMeasureIndex,
+            tempoRampEnabled, tempoRampIncrease, playbackSpeed, lastHitRole, loadBestScore,
+            showHelp,
+            initAudio, toggleTransport, toggleRecord, playRecording, updateTempo, updateSwing, resetEngine, playNote,
+            getFretClass, getNoteName, getChordName, accuracy, isMarker, stats,
+            // Translation
+            currentLang, t, toggleLang
+        };
+    }
+}).mount('#app');
+</script>
+</body>
+</html>
