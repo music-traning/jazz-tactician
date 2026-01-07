@@ -941,7 +941,8 @@ createApp({
             if(isPlaying.value) {
                 const currentProgression = activeLoopSteps.value;
                 const step = currentProgression[currentMeasureIndex.value];
-                const role = getNoteRole(stringRoot, fret, step);
+                // FIXED ERROR HERE: changed 'stringRoot' to 'root'
+                const role = getNoteRole(root, fret, step);
                 lastHitRole.value = role;
                 setTimeout(() => { lastHitRole.value = ''; }, 300);
                 evaluateHit(midi, root, fret);
